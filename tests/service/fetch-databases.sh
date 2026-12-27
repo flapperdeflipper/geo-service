@@ -8,9 +8,10 @@ declare -r destination="${1:?Usage: ${0} DIRECTORY}"
 
 mkdir -p "${destination}"
 
+# 8 retries with increasing delays: rides out a GitHub outage of about 4 minutes
 for edition in ASN City Country
 do
-    curl -fsSL --retry 3 \
+    curl -fsSL --retry 8 \
         -o "${destination}/GeoLite2-${edition}.mmdb" \
         "https://raw.githubusercontent.com/maxmind/MaxMind-DB/${commit}/test-data/GeoLite2-${edition}-Test.mmdb"
 done
