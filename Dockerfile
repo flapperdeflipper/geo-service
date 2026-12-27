@@ -10,7 +10,7 @@ FROM public.ecr.aws/nginx/nginx-unprivileged:${NGINX_VERSION}-trixie@sha256:30ef
 ## Build the geoip2 module
 FROM base AS build
 # hadolint ignore=DL3002
-USER root
+USER 0
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 
 ARG NGINX_VERSION
@@ -61,7 +61,7 @@ RUN case "${TARGETARCH}" in \
 
 ## The service: nginx, and georun to download the databases
 FROM base
-USER root
+USER 0
 
 RUN apt-get update \
  && apt-get install --yes --no-install-recommends ca-certificates libmaxminddb0 \
