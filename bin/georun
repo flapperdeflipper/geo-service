@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# Downloads the GeoLite databases with geoipupdate, once or in a loop.
+set -euo pipefail
+
+declare -r default_destination=/usr/share/GeoIP
+declare -r default_sleeptime=86400
+declare -r editions="GeoLite2-ASN GeoLite2-City GeoLite2-Country"
+
+# MaxMind allows 30 downloads a day, so back off instead of retrying quickly
+declare -r retry_min=300
+declare -r retry_max=3600
+
+
+function log() {
+    local level="${1}"; shift
+
+    echo "${level} - ${*}" >&2
+}
+
+
+function die() {
+    log ERROR "${*}"
+    exit 1
+}
+
+
+function usage() {
+    cat <<EOF
+
+    Download the GeoLite databases
+
+    Usage: $( basename "${0}" ) [options]
+
+    Options:
+      --destination DIR  The directory to store the databases in
+                         (Default: ${default_destination})
+
+      --sleep SECONDS    Time to sleep between updates
+                         (Default: ${default_sleeptime})
+
+      --onetime          Update once and exit
+
+      --help             Show this usage and exit
+
+    Environment:
+      MAXMIND_ACCOUNT_ID   Account ID of your MaxMind account (required)
+      MAXMIND_LICENSE_KEY  License key of your MaxMind account (required)
+
+EOF
+}
+
+
+function update_db() {
+    local destination="${1}"
+
+    GEOIPUPDATE_ACCOUNT_ID="${MAXMIND_ACCOUNT_ID}" \
+    GEOIPUPDATE_LICENSE_KEY="${MAXMIND_LICENSE_KEY}" \
+    GEOIPUPDATE_EDITION_IDS="${editions}" \
+    GEOIPUPDATE_DB_DIR="${destination}" \
+        geoipupdate --verbose
+}
+
+
+# Sleep in the background, so a signal stops the script right away
+function pause() {
+    sleep "${1}" &
+    wait "${!}"
+}
+
+
+function main() {
+    local destination="${default_destination}"
+    local sleeptime="${default_sleeptime}"
+    local onetime=false
+    local retry="${retry_min}"
+
+    while [[ "${#}" -gt 0 ]]
+    do
+        case "${1}" in
+            --destination) destination="${2:-}"; shift ;;
+            --sleep)       sleeptime="${2:-}";   shift ;;
+            --onetime)     onetime=true ;;
+            --help)        usage; exit 0 ;;
+            *)             usage >&2; die "Unknown option: ${1}" ;;
+        esac
+        shift || die "Missing value for the last option"
+    done
+
+    [[ -d "${destination}" ]] || die "Destination is not a directory: ${destination}"
+    [[ "${sleeptime}" =~ ^[1-9][0-9]*$ ]] || die "Invalid number of seconds: ${sleeptime}"
+
+    if [[ -z "${MAXMIND_ACCOUNT_ID:-}" ]] || [[ -z "${MAXMIND_LICENSE_KEY:-}" ]]
+    then
+        die "Please set the MAXMIND_ACCOUNT_ID and MAXMIND_LICENSE_KEY env vars"
+    fi
+
+    if [[ "${onetime}" == true ]]
+    then
+        # shellcheck disable=SC2310  # one command, nothing for set -e to miss
+        update_db "${destination}" || die "Failed to update the databases"
+        log INFO "Databases saved in ${destination}"
+        exit 0
+    fi
+
+    # QUIT is the stop signal of the nginx base image
+    trap 'exit 0' TERM INT QUIT
+
+    while true
+    do
+        # shellcheck disable=SC2310  # one command, nothing for set -e to miss
+        if update_db "${destination}"
+        then
+            log INFO "Update succeeded, running again in ${sleeptime} seconds"
+            retry="${retry_min}"
+            pause "${sleeptime}"
+        else
+            log ERROR "Update failed, retrying in ${retry} seconds"
+            pause "${retry}"
+            retry=$(( retry * 2 > retry_max ? retry_max : retry * 2 ))
+        fi
+    done
+}
+
+
+main "${@}"

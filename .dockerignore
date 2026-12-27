@@ -1,0 +1,4 @@
+# Ignore everything except what the Dockerfile copies
+**
+!bin/georun
+!config/**

@@ -1,0 +1,159 @@
+---
+# Every pod downloads the 3 databases when it starts, and MaxMind allows 30
+# downloads per account per day. Keep that in mind when you raise this.
+replicaCount: 1
+
+image:
+  repository: ghcr.io/flapperdeflipper/geo-service
+  # Empty: the appVersion of the chart
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# Names of existing image pull secrets, e.g. [{name: my-registry}]
+imagePullSecrets: []
+
+nameOverride: ""
+fullnameOverride: ""
+
+# MaxMind credentials, a free account is enough: https://www.maxmind.com/en/geolite2/signup
+# Use exactly one of existingSecret, externalSecret or accountId + licenseKey.
+maxmind:
+  # Name of a Secret in the namespace of the release
+  existingSecret: ""
+
+  # Keys in the Secret, whichever way it was created
+  accountIdKey: MAXMIND_ACCOUNT_ID
+  licenseKeyKey: MAXMIND_LICENSE_KEY
+
+  # Let the chart create the Secret. The values also end up in the Helm release,
+  # so prefer one of the other two.
+  accountId: ""
+  licenseKey: ""
+
+  # Let the External Secrets Operator create the Secret (external-secrets.io/v1)
+  externalSecret:
+    enabled: false
+    refreshInterval: 1h
+    secretStoreRef:
+      name: ""
+      # SecretStore or ClusterSecretStore
+      kind: ClusterSecretStore
+    # remoteRef of each value, e.g. {key: geo-service/maxmind, property: account_id}
+    accountIdRef: {}
+    licenseKeyRef: {}
+
+# Proxies that are trusted to set X-Forwarded-For, which decides the address used
+# for ?address=me. Without the header it is the address of the connection.
+# The default trusts all private ranges, so it works behind an ingress controller
+# or gateway in the cluster. Narrow it down when untrusted clients on those
+# ranges can reach the service directly.
+trustedProxies:
+  - 10.0.0.0/8
+  - 172.16.0.0/12
+  - 192.168.0.0/16
+  - 100.64.0.0/10
+  - fc00::/7
+
+# Container that keeps the databases up to date
+updater:
+  # Seconds between checks. Databases that did not change are not downloaded again.
+  interval: 86400
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+      ephemeral-storage: 300Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+      ephemeral-storage: 1Gi
+
+# Resources of the nginx container
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+    ephemeral-storage: 50Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+    ephemeral-storage: 100Mi
+
+# Extra environment variables for all containers, e.g. GEOIPUPDATE_PROXY
+extraEnv: []
+
+service:
+  type: ClusterIP
+  port: 8080
+  annotations: {}
+
+# Expose the service with an Ingress
+ingress:
+  enabled: false
+  className: ""
+  # e.g. cert-manager.io/cluster-issuer: letsencrypt
+  annotations: {}
+  # Hostnames, required when enabled
+  hosts: []
+  # e.g. [{secretName: geo-service-tls, hosts: [geo.example.org]}]
+  tls: []
+
+# Expose the service with the Gateway API (gateway.networking.k8s.io/v1). The
+# Gateway itself, with its listeners and certificates, is not part of this chart.
+httpRoute:
+  enabled: false
+  annotations: {}
+  # Gateways to attach to, required when enabled, e.g.
+  # [{name: my-gateway, namespace: gateways, sectionName: https}]
+  parentRefs: []
+  # Empty: all hostnames of the listener
+  hostnames: []
+
+# Set minAvailable or maxUnavailable to create a PodDisruptionBudget. Only useful
+# with more than one replica: with one it blocks node drains or does nothing.
+podDisruptionBudget: {}
+
+serviceAccount:
+  create: true
+  # Empty: the full name of the release, or "default" when create is false
+  name: ""
+  annotations: {}
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 101
+  runAsGroup: 101
+  fsGroup: 101
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+livenessProbe:
+  httpGet:
+    path: /health/liveness
+    port: http
+  periodSeconds: 10
+  timeoutSeconds: 2
+  failureThreshold: 3
+
+readinessProbe:
+  httpGet:
+    path: /health/readiness
+    port: http
+  periodSeconds: 5
+  timeoutSeconds: 2
+  failureThreshold: 2
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+topologySpreadConstraints: []

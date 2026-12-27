@@ -1,0 +1,8 @@
+geo-service downloads the GeoLite databases first, which can take a minute:
+
+  kubectl --namespace {{ .Release.Namespace }} rollout status deployment/{{ include "geo-service.fullname" . }}
+
+Then look up an address:
+
+  kubectl --namespace {{ .Release.Namespace }} port-forward service/{{ include "geo-service.fullname" . }} 8080:{{ .Values.service.port }}
+  curl 'http://127.0.0.1:8080/api/v1/lookup/city?address=1.1.1.1'

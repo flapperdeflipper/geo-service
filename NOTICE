@@ -1,0 +1,7 @@
+geo-service
+Copyright 2024-2026 geo-service contributors
+
+The Python client in geo_service/ is derived from GeoIP2-python
+(https://github.com/maxmind/GeoIP2-python), Copyright (c) MaxMind, Inc.,
+licensed under the Apache License, Version 2.0. The local database reader was
+removed and the web service client was changed to talk to geo-service.

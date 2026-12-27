@@ -1,0 +1,17 @@
+---
+apiVersion: v2
+name: geo-service
+description: GeoIP lookup service on nginx, using MaxMind GeoLite databases
+type: application
+# version, appVersion and the git tag are always the same, the release job checks it
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.25.0-0"
+home: https://github.com/flapperdeflipper/geo-service
+sources:
+  - https://github.com/flapperdeflipper/geo-service
+keywords:
+  - geoip
+  - geolite2
+  - maxmind
+  - nginx

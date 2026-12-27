@@ -1,0 +1,13 @@
+.DS_Store
+.idea/
+.venv/
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+dist/
+# GeoLite databases must never be committed or shipped in an image
+*.mmdb
+*.tgz
+.env
